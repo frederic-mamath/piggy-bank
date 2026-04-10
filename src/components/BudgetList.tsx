@@ -1,6 +1,10 @@
 import { useAppContext } from '../store';
 
-export const BudgetList = () => {
+interface Props {
+  onOpenDetails?: (subCategoryId: string) => void;
+}
+
+export const BudgetList = ({ onOpenDetails }: Props) => {
   const { data } = useAppContext();
 
   // Helper maps
@@ -34,7 +38,7 @@ export const BudgetList = () => {
         <p className="text-gray-500 italic">No budgets set. Add some from the trackers panel!</p>
       )}
       
-      <div className="space-y-6 max-h-[600px] overflow-y-auto pr-2">
+      <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
         {data.budgets.map(budget => {
           const spent = spendingsBySubCategory[budget.subCategoryId] || 0;
           const remaining = budget.targetAmount - spent;
@@ -45,7 +49,11 @@ export const BudgetList = () => {
           const displayName = `${catName} - ${subCatName}`;
 
           return (
-            <div key={budget.id} className="mb-4">
+            <div 
+              key={budget.id} 
+              className={`p-3 border border-gray-100 rounded-lg transition-colors ${onOpenDetails ? 'cursor-pointer hover:bg-gray-50 hover:border-gray-300' : ''}`}
+              onClick={() => onOpenDetails && onOpenDetails(budget.subCategoryId)}
+            >
               <div className="flex justify-between items-center mb-2">
                 <span className="font-semibold text-gray-700">{displayName}</span>
                 <span className="text-gray-600 font-medium">{spent} / {budget.targetAmount} €</span>
