@@ -12,31 +12,51 @@ export const SubCategoryDetailsDrawer = ({ subCategoryId, onClose }: Props) => {
 
   if (!subCategoryId) return null;
 
-  const subCategory = data.subCategories.find(sc => sc.id === subCategoryId);
-  const category = data.categories.find(c => c.id === subCategory?.categoryId);
+  const isRequiresActions = subCategoryId === 'requires-actions';
 
-  const title = subCategory && category ? `${category.name} - ${subCategory.name}` : 'Details';
+  const title = isRequiresActions 
+    ? 'Requires actions' 
+    : (function() {
+        const subCategory = data.subCategories.find(sc => sc.id === subCategoryId);
+        const category = data.categories.find(c => c.id === subCategory?.categoryId);
+        return subCategory && category ? `${category.name} - ${subCategory.name}` : 'Details';
+      })();
+
+  const budgetedSubCategoryIds = new Set(data.budgets.map(b => b.subCategoryId));
+
+  const getSubCatName = (id: string) => {
+    const sc = data.subCategories.find(s => s.id === id);
+    if (!sc) return 'Unknown';
+    const cat = data.categories.find(c => c.id === sc.categoryId);
+    return cat ? `${cat.name} - ${sc.name}` : sc.name;
+  };
 
   // Gather spendings
   const spendings = data.spendings
-    .filter(s => s.subCategoryId === subCategoryId)
+    .filter(s => isRequiresActions ? !budgetedSubCategoryIds.has(s.subCategoryId) : s.subCategoryId === subCategoryId)
     .map(s => ({
       id: s.id,
       name: s.name,
       date: s.date,
       price: Number(s.price),
-      type: 'spending' as const
+      type: 'spending' as const,
+      subCategoryName: isRequiresActions ? getSubCatName(s.subCategoryId) : null
     }));
 
   // Gather subscriptions
   const subscriptions = data.subscriptions
-    .filter(s => s.subCategoryId === subCategoryId)
+    .filter(s => {
+      const today = new Date();
+      if (s.endDate && new Date(s.endDate) < today) return false;
+      return isRequiresActions ? !budgetedSubCategoryIds.has(s.subCategoryId) : s.subCategoryId === subCategoryId;
+    })
     .map(s => ({
       id: s.id,
       name: s.name,
       date: s.startDate,
       price: Number(s.pricePerMonth),
-      type: 'subscription' as const
+      type: 'subscription' as const,
+      subCategoryName: isRequiresActions ? getSubCatName(s.subCategoryId) : null
     }));
 
   // Combine and sort by name ascending
@@ -65,9 +85,9 @@ export const SubCategoryDetailsDrawer = ({ subCategoryId, onClose }: Props) => {
           ) : (
             <div className="space-y-4">
               {transactions.map(t => (
-                <div key={t.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
+                <div key={t.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
                       <span className="font-semibold text-gray-800">{t.name}</span>
                       {t.type === 'subscription' && (
                         <span title="Recurring Subscription">
@@ -75,14 +95,22 @@ export const SubCategoryDetailsDrawer = ({ subCategoryId, onClose }: Props) => {
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1 text-xs text-gray-500">
+                    <span className="font-bold text-red-500">
+                      -{t.price} €
+                    </span>
+                  </div>
+                  
+                  <div className="flex items-center justify-between text-xs text-gray-500">
+                    <div className="flex items-center gap-1">
                       <Calendar size={12} />
                       <span>{t.date}</span>
                     </div>
+                    {t.subCategoryName && (
+                      <span className="bg-gray-100 px-2 py-1 rounded-md text-gray-600 border border-gray-200">
+                        {t.subCategoryName}
+                      </span>
+                    )}
                   </div>
-                  <span className="font-bold text-red-500">
-                    -{t.price} €
-                  </span>
                 </div>
               ))}
             </div>
