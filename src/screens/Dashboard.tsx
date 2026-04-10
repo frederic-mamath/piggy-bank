@@ -4,6 +4,7 @@ import { SankeyChart } from '../components/SankeyChart';
 import { Forms } from '../components/Forms';
 import { BudgetList } from '../components/BudgetList';
 import { Compare } from '../components/Compare';
+import { CategoryManager } from '../components/CategoryManager';
 
 export const Dashboard = () => {
   const { data } = useAppContext();
@@ -47,6 +48,7 @@ export const Dashboard = () => {
           </div>
           <div className="space-y-6">
              <BudgetList />
+             <CategoryManager />
              <Compare />
           </div>
         </div>

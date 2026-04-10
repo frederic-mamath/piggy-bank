@@ -1,8 +1,12 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { PiggyBankData, Income, Spending, Subscription, Budget } from '../types';
+import { PiggyBankData, Income, Spending, Subscription, Budget, Category } from '../types';
+import { v4 as uuidv4 } from 'uuid';
 
 interface AppContextType {
   data: PiggyBankData;
+  addCategory: (category: Category) => void;
+  updateCategory: (id: string, category: Partial<Category>) => void;
+  removeCategory: (id: string) => void;
   addIncome: (income: Income) => void;
   removeIncome: (id: string) => void;
   addSpending: (spending: Spending) => void;
@@ -15,6 +19,7 @@ interface AppContextType {
 }
 
 const defaultData: PiggyBankData = {
+  categories: [],
   incomes: [],
   spendings: [],
   subscriptions: [],
@@ -34,7 +39,49 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         try {
-          setData(JSON.parse(stored));
+          const parsed = JSON.parse(stored);
+          
+          // Migration from old string categories to new Category entities
+          const migratedCategories: Category[] = parsed.categories || [];
+          const getOrCreateCategory = (catName: string) => {
+             let cat = migratedCategories.find(c => c.name === catName);
+             if (!cat) {
+               cat = { id: uuidv4(), name: catName };
+               migratedCategories.push(cat);
+             }
+             return cat.id;
+          };
+
+          if (parsed.spendings) {
+             parsed.spendings = parsed.spendings.map((s: any) => {
+               if (s.category && !s.categoryId) {
+                 s.categoryId = getOrCreateCategory(s.category);
+                 delete s.category;
+               }
+               return s;
+             });
+          }
+          if (parsed.subscriptions) {
+             parsed.subscriptions = parsed.subscriptions.map((s: any) => {
+               if (s.category && !s.categoryId) {
+                 s.categoryId = getOrCreateCategory(s.category);
+                 delete s.category;
+               }
+               return s;
+             });
+          }
+          if (parsed.budgets) {
+             parsed.budgets = parsed.budgets.map((b: any) => {
+               if (b.category && !b.categoryId) {
+                 b.categoryId = getOrCreateCategory(b.category);
+                 delete b.category;
+               }
+               return b;
+             });
+          }
+          parsed.categories = migratedCategories;
+
+          setData({ ...defaultData, ...parsed });
         } catch (e) {
           console.error("Failed to parse stored data", e);
         }
@@ -49,6 +96,19 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [data, isLoaded]);
 
+  const addCategory = (category: Category) => setData(prev => ({ ...prev, categories: [...prev.categories, category] }));
+  const updateCategory = (id: string, updates: Partial<Category>) => setData(prev => ({
+     ...prev, 
+     categories: prev.categories.map(c => c.id === id ? { ...c, ...updates } : c) 
+  }));
+  const removeCategory = (id: string) => setData(prev => ({ 
+      ...prev, 
+      categories: prev.categories.filter(c => c.id !== id),
+      spendings: prev.spendings.filter(s => s.categoryId !== id),
+      subscriptions: prev.subscriptions.filter(s => s.categoryId !== id),
+      budgets: prev.budgets.filter(b => b.categoryId !== id)
+  }));
+
   const addIncome = (income: Income) => setData(prev => ({ ...prev, incomes: [...prev.incomes, income] }));
   const removeIncome = (id: string) => setData(prev => ({ ...prev, incomes: prev.incomes.filter(i => i.id !== id) }));
 
@@ -59,9 +119,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const removeSubscription = (id: string) => setData(prev => ({ ...prev, subscriptions: prev.subscriptions.filter(s => s.id !== id) }));
 
   const addBudget = (budget: Budget) => setData(prev => {
-    const existing = prev.budgets.find(b => b.category === budget.category);
+    const existing = prev.budgets.find(b => b.categoryId === budget.categoryId);
     if (existing) {
-       return { ...prev, budgets: prev.budgets.map(b => b.category === budget.category ? budget : b) };
+       return { ...prev, budgets: prev.budgets.map(b => b.categoryId === budget.categoryId ? budget : b) };
     }
     return { ...prev, budgets: [...prev.budgets, budget] };
   });
@@ -71,7 +131,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AppContext.Provider value={{
-      data, addIncome, removeIncome, addSpending, removeSpending,
+      data, addCategory, updateCategory, removeCategory, addIncome, removeIncome, addSpending, removeSpending,
       addSubscription, removeSubscription, addBudget, removeBudget, importData
     }}>
       {children}

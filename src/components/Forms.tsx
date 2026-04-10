@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { useAppContext } from '../store';
 import { v4 as uuidv4 } from 'uuid';
+import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
+import TextField from '@mui/material/TextField';
+import { Category } from '../types';
+
+const filter = createFilterOptions<Category>();
 
 export const Forms = () => {
-  const { addIncome, addSpending, addSubscription, addBudget } = useAppContext();
+  const { data, addCategory, addIncome, addSpending, addSubscription, addBudget } = useAppContext();
   
   // Income State
   const [incName, setIncName] = useState('');
@@ -14,22 +19,90 @@ export const Forms = () => {
   const [spName, setSpName] = useState('');
   const [spPrice, setSpPrice] = useState('');
   const [spDate, setSpDate] = useState('');
-  const [spCat, setSpCat] = useState('');
+  const [spCat, setSpCat] = useState<Category | string | null>(null);
 
   // Sub State
   const [subName, setSubName] = useState('');
   const [subPrice, setSubPrice] = useState('');
   const [subStart, setSubStart] = useState('');
-  const [subCat, setSubCat] = useState('');
+  const [subCat, setSubCat] = useState<Category | string | null>(null);
 
   // Budget State
-  const [budCat, setBudCat] = useState('');
+  const [budCat, setBudCat] = useState<Category | string | null>(null);
   const [budAmount, setBudAmount] = useState('');
+
+  const resolveCategoryId = (val: Category | string | null) => {
+    if (!val) return null;
+    if (typeof val === 'string') {
+      const existing = data.categories.find(c => c.name.toLowerCase() === val.toLowerCase());
+      if (existing) return existing.id;
+      const newCat: Category = { id: uuidv4(), name: val };
+      addCategory(newCat);
+      return newCat.id;
+    }
+    // In case the combobox passes back the created option object
+    if ((val as any).inputValue) {
+      const newCat: Category = { id: uuidv4(), name: (val as any).inputValue };
+      addCategory(newCat);
+      return newCat.id;
+    }
+    return val.id;
+  };
 
   const inputClass = "w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all";
   const btnClass = "w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors";
   const cardClass = "bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-6";
   const titleClass = "text-xl font-bold text-gray-800 mb-4";
+
+  const CategorySelect = ({ value, onChange, label }: any) => (
+    <Autocomplete
+      value={value}
+      onChange={(_event, newValue) => {
+        onChange(newValue);
+      }}
+      filterOptions={(options, params) => {
+        const filtered = filter(options, params);
+        const { inputValue } = params;
+        const isExisting = options.some((option) => inputValue === option.name);
+        if (inputValue !== '' && !isExisting) {
+          filtered.push({
+            inputValue,
+            name: `Add "${inputValue}"`,
+            id: 'new',
+          } as any);
+        }
+        return filtered;
+      }}
+      selectOnFocus
+      clearOnBlur
+      handleHomeEndKeys
+      options={data.categories}
+      getOptionLabel={(option) => {
+        if (typeof option === 'string') return option;
+        if (option.inputValue) return option.inputValue;
+        return option.name;
+      }}
+      renderOption={(props, option) => (
+        <li {...props} key={option.id + option.name}>{option.name}</li>
+      )}
+      freeSolo
+      renderInput={(params) => (
+        <TextField 
+          {...params} 
+          label={label} 
+          variant="outlined" 
+          sx={{
+            '& .MuiOutlinedInput-root': {
+               borderRadius: '0.5rem',
+               '& fieldset': { borderColor: '#d1d5db' },
+               '&:hover fieldset': { borderColor: '#9ca3af' },
+               '&.Mui-focused fieldset': { borderColor: '#3b82f6', borderWidth: '2px' }
+            }
+          }}
+        />
+      )}
+    />
+  );
 
   return (
     <div className="space-y-6">
@@ -57,11 +130,12 @@ export const Forms = () => {
           <input className={inputClass} placeholder="Name" value={spName} onChange={(e) => setSpName(e.target.value)} />
           <input className={inputClass} type="number" placeholder="Price" value={spPrice} onChange={(e) => setSpPrice(e.target.value)} />
           <input className={inputClass} placeholder="Date (YYYY-MM-DD)" value={spDate} onChange={(e) => setSpDate(e.target.value)} />
-          <input className={inputClass} placeholder="Category" value={spCat} onChange={(e) => setSpCat(e.target.value)} />
+          <CategorySelect value={spCat} onChange={setSpCat} label="Category" />
           <button className={btnClass} onClick={() => {
-            if (!spName || !spPrice || !spDate || !spCat) return;
-            addSpending({ id: uuidv4(), name: spName, price: Number(spPrice), date: spDate, category: spCat });
-            setSpName(''); setSpPrice(''); setSpDate(''); setSpCat('');
+            const catId = resolveCategoryId(spCat);
+            if (!spName || !spPrice || !spDate || !catId) return;
+            addSpending({ id: uuidv4(), name: spName, price: Number(spPrice), date: spDate, categoryId: catId });
+            setSpName(''); setSpPrice(''); setSpDate(''); setSpCat(null);
           }}>
             Add Spending
           </button>
@@ -75,11 +149,12 @@ export const Forms = () => {
           <input className={inputClass} placeholder="Name" value={subName} onChange={(e) => setSubName(e.target.value)} />
           <input className={inputClass} type="number" placeholder="Price/Month" value={subPrice} onChange={(e) => setSubPrice(e.target.value)} />
           <input className={inputClass} placeholder="Start Date (YYYY-MM-DD)" value={subStart} onChange={(e) => setSubStart(e.target.value)} />
-          <input className={inputClass} placeholder="Category" value={subCat} onChange={(e) => setSubCat(e.target.value)} />
+          <CategorySelect value={subCat} onChange={setSubCat} label="Category" />
           <button className={btnClass} onClick={() => {
-            if (!subName || !subPrice || !subStart || !subCat) return;
-            addSubscription({ id: uuidv4(), name: subName, pricePerMonth: Number(subPrice), startDate: subStart, category: subCat });
-            setSubName(''); setSubPrice(''); setSubStart(''); setSubCat('');
+            const catId = resolveCategoryId(subCat);
+            if (!subName || !subPrice || !subStart || !catId) return;
+            addSubscription({ id: uuidv4(), name: subName, pricePerMonth: Number(subPrice), startDate: subStart, categoryId: catId });
+            setSubName(''); setSubPrice(''); setSubStart(''); setSubCat(null);
           }}>
             Add Subscription
           </button>
@@ -90,12 +165,13 @@ export const Forms = () => {
       <div className={cardClass}>
         <h3 className={titleClass}>Set Budget Envelope</h3>
         <div className="space-y-3">
-          <input className={inputClass} placeholder="Category" value={budCat} onChange={(e) => setBudCat(e.target.value)} />
+          <CategorySelect value={budCat} onChange={setBudCat} label="Category" />
           <input className={inputClass} type="number" placeholder="Target Amount" value={budAmount} onChange={(e) => setBudAmount(e.target.value)} />
           <button className={btnClass} onClick={() => {
-            if (!budCat || !budAmount) return;
-            addBudget({ id: uuidv4(), category: budCat, targetAmount: Number(budAmount) });
-            setBudCat(''); setBudAmount('');
+            const catId = resolveCategoryId(budCat);
+            if (!catId || !budAmount) return;
+            addBudget({ id: uuidv4(), categoryId: catId, targetAmount: Number(budAmount) });
+            setBudCat(null); setBudAmount('');
           }}>
             Set Budget
           </button>

@@ -1,3 +1,9 @@
+export interface Category {
+  id: string; // Using string to align with uuid generation
+  name: string;
+  color?: string;
+}
+
 export interface Income {
   id: string;
   name: string;
@@ -11,7 +17,7 @@ export interface Spending {
   name: string;
   price: number;
   date: string; // ISO format YYYY-MM-DD
-  category: string;
+  categoryId: string;
 }
 
 export interface Subscription {
@@ -21,16 +27,17 @@ export interface Subscription {
   startDate: string; // ISO format YYYY-MM-DD
   endDate?: string;
   goalDescription?: string;
-  category: string;
+  categoryId: string;
 }
 
 export interface Budget {
   id: string;
-  category: string;
+  categoryId: string;
   targetAmount: number;
 }
 
 export interface PiggyBankData {
+  categories: Category[];
   incomes: Income[];
   spendings: Spending[];
   subscriptions: Subscription[];

@@ -3,16 +3,21 @@ import { useAppContext } from '../store';
 export const BudgetList = () => {
   const { data } = useAppContext();
 
+  // Helper map
+  const categoryMap = new Map<string, string>();
+  data.categories.forEach(c => categoryMap.set(c.id, c.name));
+  const getCatName = (id: string) => categoryMap.get(id) || 'Unknown';
+
   // Calculate actual spending per category
   const spendingsByCategory: Record<string, number> = {};
   data.spendings.forEach(sp => {
-    spendingsByCategory[sp.category] = (spendingsByCategory[sp.category] || 0) + Number(sp.price);
+    spendingsByCategory[sp.categoryId] = (spendingsByCategory[sp.categoryId] || 0) + Number(sp.price);
   });
 
   data.subscriptions.forEach(sub => {
     const today = new Date();
     if (sub.endDate && new Date(sub.endDate) < today) return;
-    spendingsByCategory[sub.category] = (spendingsByCategory[sub.category] || 0) + Number(sub.pricePerMonth);
+    spendingsByCategory[sub.categoryId] = (spendingsByCategory[sub.categoryId] || 0) + Number(sub.pricePerMonth);
   });
 
   return (
@@ -25,14 +30,15 @@ export const BudgetList = () => {
       
       <div className="space-y-6 max-h-[600px] overflow-y-auto pr-2">
         {data.budgets.map(budget => {
-          const spent = spendingsByCategory[budget.category] || 0;
+          const spent = spendingsByCategory[budget.categoryId] || 0;
           const remaining = budget.targetAmount - spent;
           const percentage = Math.min((spent / budget.targetAmount) * 100, 100);
+          const catName = getCatName(budget.categoryId);
 
           return (
             <div key={budget.id} className="mb-4">
               <div className="flex justify-between items-center mb-2">
-                <span className="font-semibold text-gray-700">{budget.category}</span>
+                <span className="font-semibold text-gray-700">{catName}</span>
                 <span className="text-gray-600 font-medium">{spent} / {budget.targetAmount} €</span>
               </div>
               

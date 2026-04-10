@@ -24,16 +24,22 @@ export const Compare = () => {
   const calculateTotalSpendings = (data: PiggyBankData) => {
     let total = 0;
     const catTotal: Record<string, number> = {};
+    
+    const categoryMap = new Map<string, string>();
+    data.categories?.forEach(c => categoryMap.set(c.id, c.name));
+    const getCatName = (id: string) => categoryMap.get(id) || 'Unknown';
 
-    data.spendings.forEach(s => {
+    data.spendings?.forEach(s => {
       total += Number(s.price);
-      catTotal[s.category] = (catTotal[s.category] || 0) + Number(s.price);
+      const catName = getCatName(s.categoryId);
+      catTotal[catName] = (catTotal[catName] || 0) + Number(s.price);
     });
 
-    data.subscriptions.forEach(s => {
+    data.subscriptions?.forEach(s => {
       if (s.endDate && new Date(s.endDate) < new Date()) return;
       total += Number(s.pricePerMonth);
-      catTotal[s.category] = (catTotal[s.category] || 0) + Number(s.pricePerMonth);
+      const catName = getCatName(s.categoryId);
+      catTotal[catName] = (catTotal[catName] || 0) + Number(s.pricePerMonth);
     });
     
     return { total, catTotal };

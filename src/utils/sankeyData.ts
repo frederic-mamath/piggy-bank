@@ -4,12 +4,18 @@ import { SankeyData } from '../components/SankeyChart';
 export const generateSankeyData = (data: PiggyBankData): SankeyData => {
   const currentDate = new Date();
   
+  // Create a map for easy category lookups
+  const categoryMap = new Map<string, string>();
+  data.categories?.forEach(c => categoryMap.set(c.id, c.name));
+
+  const getCatName = (id: string) => categoryMap.get(id) || 'Unknown';
+
   // Filter active incomes
-  const activeIncomes = data.incomes.filter(inc => {
+  const activeIncomes = data.incomes?.filter(inc => {
     if (!inc.endDate) return true;
     const end = new Date(inc.endDate);
     return end >= currentDate;
-  });
+  }) || [];
 
   const totalIncome = activeIncomes.reduce((sum, inc) => sum + Number(inc.amountPerMonth), 0);
 
@@ -38,16 +44,18 @@ export const generateSankeyData = (data: PiggyBankData): SankeyData => {
 
   // Aggregate spendings by category
   const spendingsByCategory: Record<string, number> = {};
-  data.spendings.forEach(sp => {
+  data.spendings?.forEach(sp => {
     const amount = Number(sp.price);
-    spendingsByCategory[sp.category] = (spendingsByCategory[sp.category] || 0) + amount;
+    const catName = getCatName(sp.categoryId);
+    spendingsByCategory[catName] = (spendingsByCategory[catName] || 0) + amount;
   });
 
   // Aggregate subscriptions by category
-  data.subscriptions.forEach(sub => {
+  data.subscriptions?.forEach(sub => {
     if (sub.endDate && new Date(sub.endDate) < currentDate) return;
     const amount = Number(sub.pricePerMonth);
-    spendingsByCategory[sub.category] = (spendingsByCategory[sub.category] || 0) + amount;
+    const catName = getCatName(sub.categoryId);
+    spendingsByCategory[catName] = (spendingsByCategory[catName] || 0) + amount;
   });
 
   let totalSpent = 0;
