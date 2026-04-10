@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { PiggyBankData, Income, Spending, Subscription, Budget, Category } from '../types';
+import { PiggyBankData, Income, Spending, Subscription, Budget, Category, SubCategory } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 
 interface AppContextType {
@@ -7,6 +7,9 @@ interface AppContextType {
   addCategory: (category: Category) => void;
   updateCategory: (id: string, category: Partial<Category>) => void;
   removeCategory: (id: string) => void;
+  addSubCategory: (subCategory: SubCategory) => void;
+  updateSubCategory: (id: string, subCategory: Partial<SubCategory>) => void;
+  removeSubCategory: (id: string) => void;
   addIncome: (income: Income) => void;
   removeIncome: (id: string) => void;
   addSpending: (spending: Spending) => void;
@@ -20,6 +23,7 @@ interface AppContextType {
 
 const defaultData: PiggyBankData = {
   categories: [],
+  subCategories: [],
   incomes: [],
   spendings: [],
   subscriptions: [],
@@ -52,11 +56,26 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
              return cat.id;
           };
 
+          const migratedSubCategories: SubCategory[] = parsed.subCategories || [];
+          const getOrCreateSubCategory = (catId: string, name: string) => {
+             let subCat = migratedSubCategories.find(sc => sc.categoryId === catId && sc.name === name);
+             if (!subCat) {
+               subCat = { id: uuidv4(), categoryId: catId, name };
+               migratedSubCategories.push(subCat);
+             }
+             return subCat.id;
+          };
+
           if (parsed.spendings) {
              parsed.spendings = parsed.spendings.map((s: any) => {
                if (s.category && !s.categoryId) {
                  s.categoryId = getOrCreateCategory(s.category);
                  delete s.category;
+               }
+               if (s.categoryId && !s.subCategoryId) {
+                 const parentCat = migratedCategories.find((c: any) => c.id === s.categoryId);
+                 const name = parentCat ? parentCat.name : "General";
+                 s.subCategoryId = getOrCreateSubCategory(s.categoryId, name);
                }
                return s;
              });
@@ -67,6 +86,11 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
                  s.categoryId = getOrCreateCategory(s.category);
                  delete s.category;
                }
+               if (s.categoryId && !s.subCategoryId) {
+                 const parentCat = migratedCategories.find((c: any) => c.id === s.categoryId);
+                 const name = parentCat ? parentCat.name : "General";
+                 s.subCategoryId = getOrCreateSubCategory(s.categoryId, name);
+               }
                return s;
              });
           }
@@ -76,10 +100,16 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
                  b.categoryId = getOrCreateCategory(b.category);
                  delete b.category;
                }
+               if (b.categoryId && !b.subCategoryId) {
+                 const parentCat = migratedCategories.find((c: any) => c.id === b.categoryId);
+                 const name = parentCat ? parentCat.name : "General";
+                 b.subCategoryId = getOrCreateSubCategory(b.categoryId, name);
+               }
                return b;
              });
           }
           parsed.categories = migratedCategories;
+          parsed.subCategories = migratedSubCategories;
 
           setData({ ...defaultData, ...parsed });
         } catch (e) {
@@ -104,9 +134,20 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const removeCategory = (id: string) => setData(prev => ({ 
       ...prev, 
       categories: prev.categories.filter(c => c.id !== id),
-      spendings: prev.spendings.filter(s => s.categoryId !== id),
-      subscriptions: prev.subscriptions.filter(s => s.categoryId !== id),
-      budgets: prev.budgets.filter(b => b.categoryId !== id)
+      // We don't cascade delete here because the UI will block deletion if children exist.
+  }));
+
+  const addSubCategory = (subCategory: SubCategory) => setData(prev => ({ ...prev, subCategories: [...prev.subCategories, subCategory] }));
+  const updateSubCategory = (id: string, updates: Partial<SubCategory>) => setData(prev => ({
+     ...prev, 
+     subCategories: prev.subCategories.map(sc => sc.id === id ? { ...sc, ...updates } : sc) 
+  }));
+  const removeSubCategory = (id: string) => setData(prev => ({ 
+      ...prev, 
+      subCategories: prev.subCategories.filter(sc => sc.id !== id),
+      spendings: prev.spendings.filter(s => s.subCategoryId !== id),
+      subscriptions: prev.subscriptions.filter(s => s.subCategoryId !== id),
+      budgets: prev.budgets.filter(b => b.subCategoryId !== id)
   }));
 
   const addIncome = (income: Income) => setData(prev => ({ ...prev, incomes: [...prev.incomes, income] }));
@@ -119,9 +160,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const removeSubscription = (id: string) => setData(prev => ({ ...prev, subscriptions: prev.subscriptions.filter(s => s.id !== id) }));
 
   const addBudget = (budget: Budget) => setData(prev => {
-    const existing = prev.budgets.find(b => b.categoryId === budget.categoryId);
+    const existing = prev.budgets.find(b => b.subCategoryId === budget.subCategoryId);
     if (existing) {
-       return { ...prev, budgets: prev.budgets.map(b => b.categoryId === budget.categoryId ? budget : b) };
+       return { ...prev, budgets: prev.budgets.map(b => b.subCategoryId === budget.subCategoryId ? budget : b) };
     }
     return { ...prev, budgets: [...prev.budgets, budget] };
   });
@@ -131,7 +172,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AppContext.Provider value={{
-      data, addCategory, updateCategory, removeCategory, addIncome, removeIncome, addSpending, removeSpending,
+      data, addCategory, updateCategory, removeCategory, 
+      addSubCategory, updateSubCategory, removeSubCategory,
+      addIncome, removeIncome, addSpending, removeSpending,
       addSubscription, removeSubscription, addBudget, removeBudget, importData
     }}>
       {children}

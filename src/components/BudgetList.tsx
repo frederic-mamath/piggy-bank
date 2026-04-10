@@ -3,21 +3,27 @@ import { useAppContext } from '../store';
 export const BudgetList = () => {
   const { data } = useAppContext();
 
-  // Helper map
+  // Helper maps
   const categoryMap = new Map<string, string>();
   data.categories.forEach(c => categoryMap.set(c.id, c.name));
-  const getCatName = (id: string) => categoryMap.get(id) || 'Unknown';
+  
+  const subCategoryMap = new Map<string, string>();
+  data.subCategories.forEach(sc => subCategoryMap.set(sc.id, sc.name));
 
-  // Calculate actual spending per category
-  const spendingsByCategory: Record<string, number> = {};
+  const getCatName = (id: string) => categoryMap.get(id) || 'Unknown';
+  const getSubCatName = (id: string) => subCategoryMap.get(id) || 'Unknown';
+
+  // Calculate actual spending per subCategory
+  const spendingsBySubCategory: Record<string, number> = {};
+  
   data.spendings.forEach(sp => {
-    spendingsByCategory[sp.categoryId] = (spendingsByCategory[sp.categoryId] || 0) + Number(sp.price);
+    spendingsBySubCategory[sp.subCategoryId] = (spendingsBySubCategory[sp.subCategoryId] || 0) + Number(sp.price);
   });
 
   data.subscriptions.forEach(sub => {
     const today = new Date();
     if (sub.endDate && new Date(sub.endDate) < today) return;
-    spendingsByCategory[sub.categoryId] = (spendingsByCategory[sub.categoryId] || 0) + Number(sub.pricePerMonth);
+    spendingsBySubCategory[sub.subCategoryId] = (spendingsBySubCategory[sub.subCategoryId] || 0) + Number(sub.pricePerMonth);
   });
 
   return (
@@ -30,15 +36,18 @@ export const BudgetList = () => {
       
       <div className="space-y-6 max-h-[600px] overflow-y-auto pr-2">
         {data.budgets.map(budget => {
-          const spent = spendingsByCategory[budget.categoryId] || 0;
+          const spent = spendingsBySubCategory[budget.subCategoryId] || 0;
           const remaining = budget.targetAmount - spent;
           const percentage = Math.min((spent / budget.targetAmount) * 100, 100);
+          
           const catName = getCatName(budget.categoryId);
+          const subCatName = getSubCatName(budget.subCategoryId);
+          const displayName = `${catName} - ${subCatName}`;
 
           return (
             <div key={budget.id} className="mb-4">
               <div className="flex justify-between items-center mb-2">
-                <span className="font-semibold text-gray-700">{catName}</span>
+                <span className="font-semibold text-gray-700">{displayName}</span>
                 <span className="text-gray-600 font-medium">{spent} / {budget.targetAmount} €</span>
               </div>
               

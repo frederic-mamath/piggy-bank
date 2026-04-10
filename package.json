@@ -1,11 +1,14 @@
 {
   "name": "piggy-bank-app",
+  "homepage": "https://frederic-mamath.github.io/piggy-bank",
   "version": "1.0.0",
   "main": "src/main.tsx",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "predeploy": "npm run build",
+    "deploy": "gh-pages -d dist"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -25,6 +28,7 @@
     "@types/uuid": "^10.0.0",
     "@vitejs/plugin-react": "^6.0.1",
     "autoprefixer": "^10.4.27",
+    "gh-pages": "^6.3.0",
     "postcss": "^8.5.9",
     "tailwindcss": "^3.3.3",
     "typescript": "~5.9.2",

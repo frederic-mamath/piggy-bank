@@ -27,19 +27,27 @@ export const Compare = () => {
     
     const categoryMap = new Map<string, string>();
     data.categories?.forEach(c => categoryMap.set(c.id, c.name));
-    const getCatName = (id: string) => categoryMap.get(id) || 'Unknown';
+    
+    const subCategoryMap = new Map<string, string>();
+    data.subCategories?.forEach(sc => subCategoryMap.set(sc.id, sc.name));
+    
+    const getFullName = (catId: string, subCatId: string) => {
+      const cat = categoryMap.get(catId) || 'Unknown';
+      const subCat = subCategoryMap.get(subCatId) || 'General';
+      return `${cat} - ${subCat}`;
+    };
 
     data.spendings?.forEach(s => {
       total += Number(s.price);
-      const catName = getCatName(s.categoryId);
-      catTotal[catName] = (catTotal[catName] || 0) + Number(s.price);
+      const fullName = getFullName(s.categoryId, s.subCategoryId);
+      catTotal[fullName] = (catTotal[fullName] || 0) + Number(s.price);
     });
 
     data.subscriptions?.forEach(s => {
       if (s.endDate && new Date(s.endDate) < new Date()) return;
       total += Number(s.pricePerMonth);
-      const catName = getCatName(s.categoryId);
-      catTotal[catName] = (catTotal[catName] || 0) + Number(s.pricePerMonth);
+      const fullName = getFullName(s.categoryId, s.subCategoryId);
+      catTotal[fullName] = (catTotal[fullName] || 0) + Number(s.pricePerMonth);
     });
     
     return { total, catTotal };
@@ -54,6 +62,7 @@ export const Compare = () => {
     const deltaTotal = statsB.total - statsA.total;
 
     const allCategories = Array.from(new Set([...Object.keys(statsA.catTotal), ...Object.keys(statsB.catTotal)]));
+    allCategories.sort(); // Alphabetical sort to keep grouped by category naturally
 
     return (
       <div className="mt-8">
@@ -62,7 +71,7 @@ export const Compare = () => {
           {deltaTotal > 0 ? '+' : ''}{deltaTotal} €
         </p>
 
-        <h4 className="text-md font-bold text-gray-700 mb-4 border-b pb-2">Category Differences:</h4>
+        <h4 className="text-md font-bold text-gray-700 mb-4 border-b pb-2">Sub-Category Differences:</h4>
         <div className="space-y-3">
           {allCategories.map(cat => {
             const a = statsA.catTotal[cat] || 0;

@@ -4,11 +4,15 @@ import { SankeyData } from '../components/SankeyChart';
 export const generateSankeyData = (data: PiggyBankData): SankeyData => {
   const currentDate = new Date();
   
-  // Create a map for easy category lookups
+  // Create maps for easy lookups
   const categoryMap = new Map<string, string>();
   data.categories?.forEach(c => categoryMap.set(c.id, c.name));
 
+  const subCategoryMap = new Map<string, string>();
+  data.subCategories?.forEach(sc => subCategoryMap.set(sc.id, sc.name));
+
   const getCatName = (id: string) => categoryMap.get(id) || 'Unknown';
+  const getSubCatName = (id: string) => subCategoryMap.get(id) || 'General';
 
   // Filter active incomes
   const activeIncomes = data.incomes?.filter(inc => {
@@ -42,33 +46,55 @@ export const generateSankeyData = (data: PiggyBankData): SankeyData => {
     }
   });
 
-  // Aggregate spendings by category
-  const spendingsByCategory: Record<string, number> = {};
+  // Aggregate spendings by category -> subcategory
+  const spendingsHierarchy: Record<string, Record<string, number>> = {};
+  
+  const addSpendingToHierarchy = (catId: string, subCatId: string, amount: number) => {
+    const catName = getCatName(catId);
+    const subCatName = getSubCatName(subCatId);
+    
+    // Ensure unique node ID for subcategory to prevent cyclic/duplicate errors in sankey
+    // e.g. if "Home" category has "General" subcategory, and "Car" has "General".
+    const uniqueSubCatId = `${catName}: ${subCatName}`;
+
+    if (!spendingsHierarchy[catName]) spendingsHierarchy[catName] = {};
+    spendingsHierarchy[catName][uniqueSubCatId] = (spendingsHierarchy[catName][uniqueSubCatId] || 0) + amount;
+  };
+
   data.spendings?.forEach(sp => {
-    const amount = Number(sp.price);
-    const catName = getCatName(sp.categoryId);
-    spendingsByCategory[catName] = (spendingsByCategory[catName] || 0) + amount;
+    addSpendingToHierarchy(sp.categoryId, sp.subCategoryId, Number(sp.price));
   });
 
-  // Aggregate subscriptions by category
   data.subscriptions?.forEach(sub => {
     if (sub.endDate && new Date(sub.endDate) < currentDate) return;
-    const amount = Number(sub.pricePerMonth);
-    const catName = getCatName(sub.categoryId);
-    spendingsByCategory[catName] = (spendingsByCategory[catName] || 0) + amount;
+    addSpendingToHierarchy(sub.categoryId, sub.subCategoryId, Number(sub.pricePerMonth));
   });
 
   let totalSpent = 0;
 
-  Object.entries(spendingsByCategory).forEach(([category, amount]) => {
-    if (amount > 0) {
-      nodesMap.set(category, { id: category, nodeColor: '#ef4444' });
+  Object.entries(spendingsHierarchy).forEach(([catName, subCats]) => {
+    let catTotal = 0;
+    
+    Object.entries(subCats).forEach(([uniqueSubCatId, amount]) => {
+      if (amount > 0) {
+        catTotal += amount;
+        nodesMap.set(uniqueSubCatId, { id: uniqueSubCatId, nodeColor: '#f87171' });
+        links.push({
+          source: catName,
+          target: uniqueSubCatId,
+          value: amount
+        });
+      }
+    });
+
+    if (catTotal > 0) {
+      nodesMap.set(catName, { id: catName, nodeColor: '#ef4444' });
       links.push({
         source: 'Income',
-        target: category,
-        value: amount
+        target: catName,
+        value: catTotal
       });
-      totalSpent += amount;
+      totalSpent += catTotal;
     }
   });
 
