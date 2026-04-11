@@ -13,8 +13,10 @@ interface AppContextType {
   addIncome: (income: Income) => void;
   removeIncome: (id: string) => void;
   addSpending: (spending: Spending) => void;
+  updateSpending: (id: string, spending: Partial<Spending>) => void;
   removeSpending: (id: string) => void;
   addSubscription: (subscription: Subscription) => void;
+  updateSubscription: (id: string, subscription: Partial<Subscription>) => void;
   removeSubscription: (id: string) => void;
   addBudget: (budget: Budget) => void;
   removeBudget: (id: string) => void;
@@ -154,9 +156,17 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const removeIncome = (id: string) => setData(prev => ({ ...prev, incomes: prev.incomes.filter(i => i.id !== id) }));
 
   const addSpending = (spending: Spending) => setData(prev => ({ ...prev, spendings: [...prev.spendings, spending] }));
+  const updateSpending = (id: string, updates: Partial<Spending>) => setData(prev => ({
+     ...prev,
+     spendings: prev.spendings.map(s => s.id === id ? { ...s, ...updates } : s)
+  }));
   const removeSpending = (id: string) => setData(prev => ({ ...prev, spendings: prev.spendings.filter(s => s.id !== id) }));
 
   const addSubscription = (subscription: Subscription) => setData(prev => ({ ...prev, subscriptions: [...prev.subscriptions, subscription] }));
+  const updateSubscription = (id: string, updates: Partial<Subscription>) => setData(prev => ({
+     ...prev,
+     subscriptions: prev.subscriptions.map(s => s.id === id ? { ...s, ...updates } : s)
+  }));
   const removeSubscription = (id: string) => setData(prev => ({ ...prev, subscriptions: prev.subscriptions.filter(s => s.id !== id) }));
 
   const addBudget = (budget: Budget) => setData(prev => {
@@ -174,8 +184,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     <AppContext.Provider value={{
       data, addCategory, updateCategory, removeCategory, 
       addSubCategory, updateSubCategory, removeSubCategory,
-      addIncome, removeIncome, addSpending, removeSpending,
-      addSubscription, removeSubscription, addBudget, removeBudget, importData
+      addIncome, removeIncome, addSpending, updateSpending, removeSpending,
+      addSubscription, updateSubscription, removeSubscription, addBudget, removeBudget, importData
     }}>
       {children}
     </AppContext.Provider>
